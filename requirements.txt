@@ -4,6 +4,10 @@ pandas==2.3.3
 plotly==6.9.0
 pytest==9.2.0
 
+# Test only: independent second calculation of src/survival.py in tests/test_survival.py.
+# Its own dependencies (SciPy, matplotlib, autograd, formulaic) are resolved by pip.
+lifelines==0.30.0
+
 # Transitive dependencies
 colorama==0.4.6 ; sys_platform == "win32"
 iniconfig==2.3.1
