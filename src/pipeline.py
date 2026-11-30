@@ -1,7 +1,7 @@
 """Fully synthetic loan-portfolio case study. Reproducible and non-regulatory.
 
 Run ``python -m src.pipeline`` from the project root to regenerate the synthetic data,
-the SQLite database, the KPI reports and the HTML dashboard.
+the SQLite database, the KPI reports, the time-to-default tables and the HTML dashboard.
 """
 from pathlib import Path
 from string import Template
@@ -266,6 +266,16 @@ def make_dashboard(monthly, segments, roll, latest):
         fig.write_image(REPORTS / 'dashboard_charts.png', width=1280, height=760, scale=1)
 
 
+def write_survival(accounts, snapshots):
+    """Kaplan-Meier time to 90+ DPD per segment and log-rank tests (src/survival.py)."""
+    from src.survival import logrank_by_segment, survival_by_segment
+
+    survival_by_segment(accounts, snapshots, SEGMENTS).to_csv(
+        REPORTS / 'survival_km.csv', index=False, float_format='%.6f')
+    logrank_by_segment(accounts, snapshots, SEGMENTS).to_csv(
+        REPORTS / 'survival_logrank.csv', index=False, float_format='%.6g')
+
+
 def _has_kaleido():
     try:
         import kaleido  # noqa: F401
@@ -290,6 +300,7 @@ def main():
     segments.to_csv(REPORTS / 'segment_kpis.csv', index=False)
     roll.to_csv(REPORTS / 'roll_rates.csv')
     pd_backtest(accounts, snapshots).to_csv(REPORTS / 'pd_backtest.csv', index=False)
+    write_survival(accounts, snapshots)
     make_dashboard(monthly, segments, roll, latest)
 
     print(f'Generated {len(accounts):,} synthetic loans and {len(snapshots):,} monthly records')

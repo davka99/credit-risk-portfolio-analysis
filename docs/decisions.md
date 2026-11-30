@@ -67,3 +67,26 @@ when it lies inside the 95 % interval; one 12-month window is not enough to reca
 The key KPIs are computed in Python, re-computed in SQL (`sql/portfolio_analysis.sql`)
 and in DAX (Power BI). The tests check that Python and SQL agree; the DAX check is
 described in `docs/VALIDATION.md`.
+
+## D10 – Time to default: Kaplan–Meier and log-rank
+
+- **Event and clock.** The event is the first month-end at 90+ DPD (the default
+  definition in D4). Time is months since January 2025, not months on book: the
+  simulation starts every loan as current in January 2025 whatever its origination month,
+  so months on book would mix in an origination effect the simulation does not have.
+- **Censoring.** Loans that never reach 90+ are censored at month 12. There is no
+  prepayment or write-off in the simulation, so this is the only censoring, and
+  1 − S(12) equals the observed default rate in the PD back-test (tested).
+- **Intervals.** 95% log-log ("exponential Greenwood") intervals, the lifelines default,
+  because they stay inside [0, 1] when the default share is small.
+- **Tests.** One log-rank test across all three segments, then three pairwise tests with
+  Holm adjustment. The variance uses the tie correction (n − d)/(n − 1), because time is
+  monthly and several loans often default in the same month. The log-rank test is most
+  powerful under proportional hazards, which the simulation approximately has (onset rate
+  proportional to the assumed PD, same roll and cure probabilities).
+- **Implementation.** The estimators are written out in NumPy in `src/survival.py`, so
+  the pipeline keeps its small dependency set and every step can be read. lifelines is
+  pinned in `requirements.txt` and used in the tests as an independent second
+  calculation of every curve, interval and test statistic.
+- **Not done.** No Cox model: with segment as the only covariate it adds a hazard ratio
+  but no new information, and the segment effect is set by the simulation anyway.

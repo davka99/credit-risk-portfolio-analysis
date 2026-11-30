@@ -1,0 +1,5 @@
+comparison,statistic,df,p_value,p_holm
+All segments,33.4905,2,5.34103e-08,
+Prime vs Near-prime,18.1083,1,2.08694e-05,4.17387e-05
+Prime vs Subprime,34.4656,1,4.33855e-09,1.30156e-08
+Near-prime vs Subprime,3.81005,1,0.0509458,0.0509458
