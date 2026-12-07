@@ -103,8 +103,11 @@ class ReconciliationTests(unittest.TestCase):
                 self.assertEqual(rec.main(['--monthly',str(paths[0]),'--month-segment',str(paths[1])]),2)
 
     def test_blank_allowed_only_with_explicit_zero_evidence(self):
-        target = next(x for x in self.segments if x['month']=='2025-01' and x['segment']=='Subprime')
-        self.assertEqual(target['_dpd90_count'], 0)
+        # Since the loan history starts in 2023, every month-segment in 2025 has 90+ loans.
+        # A zero-evidence row is therefore constructed from a real row.
+        real = next(x for x in self.segments if x['month']=='2025-01' and x['segment']=='Subprime')
+        self.assertGreater(real['_dpd90_count'], 0)
+        target = dict(real, dpd90_rate=0.0, _dpd90_count=0)
         actual = dict(target, dpd90_rate=None)
         normalized = []
         self.assertEqual(rec.compare([target], [actual], ('month','segment'), normalized), [])
