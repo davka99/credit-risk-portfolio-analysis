@@ -15,22 +15,30 @@ def test_snapshot_latest_month_and_not_multimonth_sum():
     dec=snapshot_reference(months=['2025-12'])
     assert jan['month']=='2025-01' and jan['change30_pp'] is None
     assert selected['month']=='2025-12'
-    assert selected['ead']==pytest.approx(153289496.87,abs=0.01)
+    assert selected['ead']==pytest.approx(106233406.15,abs=0.01)
     assert selected['ead']==pytest.approx(dec['ead'])
     assert selected['ead']!=pytest.approx(jan['ead']+dec['ead'])
 
 def test_mom_uses_prior_calendar_month_outside_selection():
     latest=snapshot_reference(months=['2025-12'])
-    assert latest['rate30']==pytest.approx(0.11755283315517612,abs=1e-12)
-    assert latest['rate90']==pytest.approx(0.053376362549737676,abs=1e-12)
-    assert latest['change30_pp']==pytest.approx(11.755283315517612-11.812862834877299,abs=1e-9)
+    assert latest['rate30']==pytest.approx(0.21117035481592716,abs=1e-12)
+    assert latest['rate90']==pytest.approx(0.13856806002449729,abs=1e-12)
+    assert latest['change30_pp']==pytest.approx(21.117035481592715-20.051906229494428,abs=1e-9)
     assert snapshot_reference(months=['2025-01'])['change30_pp'] is None
 
-def test_risk_segment_blank90_zero_with_positive_exposure():
-    v=snapshot_reference(months=['2025-01'],segments=['Subprime'])
-    assert v['ead']==pytest.approx(26009820.82,abs=0.01)
-    assert v['rate90']==0
+def test_risk_segment_blank90_zero_with_positive_exposure(tmp_path):
+    # Every 2025 month-segment in the generated data has 90+ loans (defaults from 2023-2024
+    # stay in the book), so the zero-90+ case is checked on a constructed data folder.
+    pd.DataFrame({'loan_id':[1,2],'segment':['Subprime','Prime'],'product':['Auto loan']*2}).to_csv(tmp_path/'loans_synthetic.csv',index=False)
+    pd.DataFrame({'loan_id':[1,2],'month':['2025-01']*2,'ead':[1000.0,500.0],'dpd':[30,90],
+                  'dpd_bucket':['30-59','90+']}).to_csv(tmp_path/'monthly_snapshots_synthetic.csv',index=False)
+    v=snapshot_reference(months=['2025-01'],segments=['Subprime'],data_dir=tmp_path)
+    assert v['ead']==pytest.approx(1000.0)
+    assert v['rate90']==0 and v['rate30']==1
     assert v['change30_pp'] is None
+    real=snapshot_reference(months=['2025-01'],segments=['Subprime'])
+    assert real['ead']==pytest.approx(19851493.44,abs=0.01)
+    assert real['rate90']>0 and real['change30_pp'] is None
 
 def test_filters_bucket_and_reference_grain():
     v=snapshot_reference(months=['2025-01','2025-12'],segments=['Prime','Subprime'],products=['Auto loan'])

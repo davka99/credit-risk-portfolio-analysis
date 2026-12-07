@@ -1,4 +1,4 @@
-from src.pipeline import generate,validate,analyze
+from src.pipeline import generate,generate_history,review_window,validate,analyze
 
 def test_keys_and_balances():
     loans,snapshots=generate(n=80)
@@ -18,3 +18,12 @@ def test_deterministic_generation():
     a,b=generate(n=25)
     c,d=generate(n=25)
     assert a.equals(c) and b.equals(d)
+
+def test_history_contracts():
+    loans,history=generate_history(n=200)
+    snapshots=review_window(history)
+    validate(loans,snapshots,history)
+    assert history.months_on_book.ge(0).all()
+    assert history.month.min()>='2023-01' and history.month.max()=='2025-12'
+    # Youngest loans (December 2024) have 12 months on book in December 2025.
+    assert history.groupby('loan_id').months_on_book.max().between(12,35).all()
