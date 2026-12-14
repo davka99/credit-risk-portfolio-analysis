@@ -25,9 +25,16 @@ SEGMENT_PD = {'Prime': .018, 'Near-prime': .055, 'Subprime': .145}  # base 12-mo
 PRODUCTS = ['Personal loan', 'Auto loan']
 PRODUCT_MIX = [.72, .28]
 ADVERSE_DRIFT = .06    # delinquency onset rises by 6 % of its base level per month
-ROLL_30_TO_60 = .25    # monthly probability of rolling from 30-59 to 60-89 DPD
-ROLL_60_TO_90 = .30    # monthly probability of rolling from 60-89 to 90+ DPD (default)
-CURE = .19             # monthly probability that a 30-89 DPD loan pays all arrears
+# Monthly transition probabilities once a loan is delinquent, per segment:
+#   roll_30_60  30-59 -> 60-89 DPD
+#   roll_60_90  60-89 -> 90+ DPD (default)
+#   cure        30-89 -> current (all arrears paid)
+# Near-prime keeps the rates that used to apply to every segment.
+TRANSITIONS = {
+    'Prime':      {'onset_scale': 2.14, 'roll_30_60': .18, 'roll_60_90': .22, 'cure': .28},
+    'Near-prime': {'onset_scale': 1.0, 'roll_30_60': .25, 'roll_60_90': .30, 'cure': .19},
+    'Subprime':   {'onset_scale': .57,  'roll_30_60': .33, 'roll_60_90': .40, 'cure': .12},
+}
 AMORTIZATION = .022    # share of the opening balance repaid per paid installment
 
 
@@ -45,6 +52,12 @@ def generate(n=1600, months=12):
     pd_12m = np.select([segment == s for s in SEGMENTS], [SEGMENT_PD[s] for s in SEGMENTS])
     pd_12m = np.clip(pd_12m * rng.lognormal(0, .25, n), .002, .6)
     lgd = rng.uniform(.25, .65, n)
+    # Loan-level transition probabilities from the segment table (no random draws, so the
+    # random stream and every Near-prime path are unchanged by the segment-specific rates).
+    onset_scale, roll_30_60, roll_60_90, cure = (
+        np.select([segment == s for s in SEGMENTS], [TRANSITIONS[s][key] for s in SEGMENTS])
+        for key in ('onset_scale', 'roll_30_60', 'roll_60_90', 'cure')
+    )
     accounts = pd.DataFrame({
         'loan_id': loan_id,
         'segment': segment,
@@ -61,17 +74,17 @@ def generate(n=1600, months=12):
     for m in range(months):
         # 30+ delinquency probabilities respond to credit quality and a mild adverse environment.
         adverse = 1 + ADVERSE_DRIFT * m
-        p_onset = np.minimum(pd_12m / 3 * adverse, .4)
+        p_onset = np.minimum(pd_12m / 3 * onset_scale * adverse, .4)
         # Each loan makes at most one transition per month. Every rule reads the
         # start-of-month state (prev), so a loan cannot pass several buckets at once.
         prev = dpd.copy()
         u = rng.random(n)
         dpd = np.where((prev == 0) & (u < p_onset), 30, prev)         # new delinquency
-        dpd = np.where((prev == 30) & (u < ROLL_30_TO_60), 60, dpd)   # roll 30 -> 60
-        dpd = np.where((prev == 60) & (u < ROLL_60_TO_90), 90, dpd)   # roll 60 -> 90 (default)
+        dpd = np.where((prev == 30) & (u < roll_30_60), 60, dpd)   # roll 30 -> 60
+        dpd = np.where((prev == 60) & (u < roll_60_90), 90, dpd)   # roll 60 -> 90 (default)
         # Cure uses the top of the same draw, so it can never coincide with a roll.
         # 90+ is default and absorbing: no rule moves a loan out of prev == 90.
-        dpd = np.where((prev > 0) & (prev < 90) & (u > 1 - CURE), 0, dpd)
+        dpd = np.where((prev > 0) & (prev < 90) & (u > 1 - cure), 0, dpd)
         # Linear amortization of 2.2% of the opening balance per paid installment.
         # Installments due by month m: m + 1. Each 30 DPD is one missed installment, and a
         # cured loan has paid all arrears. Defaulted loans (90+) stop paying, so their
@@ -170,6 +183,29 @@ def pd_backtest(accounts, snapshots):
     result['assumed_within_ci'] = result.assumed_pd.between(result.ci95_low, result.ci95_high)
     result['segment'] = pd.Categorical(result['segment'], SEGMENTS, ordered=True)
     return result.sort_values('segment').reset_index(drop=True)
+
+
+def segment_roll_analysis(accounts, snapshots):
+    """Roll and cure rates per segment, the homogeneity test and its power.
+
+    ``power_at_set_rates`` is the share of simulated samples of the same size in which the
+    test rejects when the true rates are the ones set in ``TRANSITIONS`` (alpha 5 %).
+    """
+    from src.segment_rolls import homogeneity_test, segment_roll_rates, simulated_power
+
+    rates = segment_roll_rates(accounts, snapshots)
+    test = homogeneity_test(rates)
+    roll_key = {'30-59': 'roll_30_60', '60-89': 'roll_60_90'}
+    power = []
+    for bucket in test.from_bucket:
+        key = roll_key[bucket]
+        probabilities = {
+            s: (t['cure'], 1 - t['cure'] - t[key], t[key]) for s, t in TRANSITIONS.items()
+        }
+        sizes = rates[rates.from_bucket == bucket].groupby('segment').month_pairs.first()
+        power.append(simulated_power(probabilities, sizes.to_dict()))
+    test['power_at_set_rates'] = power
+    return rates, test
 
 
 def make_dashboard(monthly, segments, roll, latest):
@@ -290,6 +326,9 @@ def main():
     segments.to_csv(REPORTS / 'segment_kpis.csv', index=False)
     roll.to_csv(REPORTS / 'roll_rates.csv')
     pd_backtest(accounts, snapshots).to_csv(REPORTS / 'pd_backtest.csv', index=False)
+    seg_rolls, seg_test = segment_roll_analysis(accounts, snapshots)
+    seg_rolls.to_csv(REPORTS / 'segment_roll_rates.csv', index=False)
+    seg_test.to_csv(REPORTS / 'segment_roll_test.csv', index=False)
     make_dashboard(monthly, segments, roll, latest)
 
     print(f'Generated {len(accounts):,} synthetic loans and {len(snapshots):,} monthly records')
