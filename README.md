@@ -144,7 +144,7 @@ To open the Power BI report, open `powerbi/CreditRisk.pbip` in Power BI Desktop,
 
 ## Quality assurance
 
-- **66 Python tests pass** (2026-12-14), covering delinquency transition rules, balance rules, the loss proxy, the PD back-test and the segment cure and roll rates in both Python and SQL, data contracts, reference KPI values and report structure. GitHub Actions runs the suite on every pull request and push to `main`.
+- **66 Python tests pass** (2026-12-14; GitHub Actions runs 65, because the chi-square cross-check against SciPy is skipped when SciPy is not installed), covering delinquency transition rules, balance rules, the loss proxy, the PD back-test and the segment cure and roll rates in both Python and SQL, data contracts, reference KPI values and report structure. GitHub Actions runs the suite on every pull request and push to `main`.
 - **Power BI Desktop check** (2026-11-10): December exposure, rates, delinquent-bucket amounts and the loss proxy matched the Python results on the previous version of the data, before roll and cure rates became segment-specific. It has not been repeated on the current data, and the dashboard screenshots above show the previous data.
 - The full measure-by-measure reconciliation against exported DAX results is described in [Validation](docs/VALIDATION.md); it has not been repeated on the current data.
 

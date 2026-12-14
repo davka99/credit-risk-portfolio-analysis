@@ -2,7 +2,7 @@
 
 ## Python tests
 
-Run `python -B -m pytest -q -p no:cacheprovider` from the project root after installing `requirements.txt`. The suite (66 tests, 2026-12-14) checks:
+Run `python -B -m pytest -q -p no:cacheprovider` from the project root after installing `requirements.txt`. The suite (66 tests, 2026-12-14; one SciPy cross-check is skipped when SciPy is not installed, as in GitHub Actions) checks:
 
 - **Simulation rules:** at most one DPD bucket per month, absorbing default at 90+, no amortization on missed installments, frozen balances in default.
 - **Calculations:** the loss proxy (PD = 1 at 90+ DPD), the PD back-test and its Wilson interval, the segment cure and roll rates with their chi-square test, and that the SQL queries return the same results as Python.
