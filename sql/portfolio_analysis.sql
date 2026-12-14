@@ -37,3 +37,20 @@ SELECT l.segment, COUNT(*) AS loans,
        ROUND(AVG(d.defaulted),4) AS observed_default_rate
 FROM loans l JOIN defaulted d ON d.loan_id = l.loan_id
 GROUP BY l.segment ORDER BY assumed_pd;
+
+-- 5. Roll and cure rates per risk segment, account-weighted, pooled over all month pairs.
+--    Starting buckets 30-59 and 60-89, outcome cure (to current), stay or roll (one bucket worse).
+WITH paired AS (
+  SELECT s.loan_id, s.dpd,
+         LEAD(s.dpd) OVER(PARTITION BY s.loan_id ORDER BY s.month) AS next_dpd
+  FROM snapshots s
+)
+SELECT l.segment,
+       CASE p.dpd WHEN 30 THEN '30-59' ELSE '60-89' END AS from_bucket,
+       COUNT(*) AS month_pairs,
+       ROUND(1.0*SUM(p.next_dpd = 0)/COUNT(*),6) AS cure_rate,
+       ROUND(1.0*SUM(p.next_dpd = p.dpd)/COUNT(*),6) AS stay_rate,
+       ROUND(1.0*SUM(p.next_dpd = p.dpd + 30)/COUNT(*),6) AS segment_roll_rate
+FROM paired p JOIN loans l ON l.loan_id = p.loan_id
+WHERE p.next_dpd IS NOT NULL AND p.dpd IN (30, 60)
+GROUP BY l.segment, from_bucket ORDER BY from_bucket, l.segment;

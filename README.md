@@ -1,8 +1,8 @@
 # Credit Risk & Portfolio Analytics
 
-A monthly risk review of a synthetic consumer-loan portfolio (1,600 loans, 2025) that answers three questions: how much exposure is delinquent, where the expected loss sits, and whether the default-probability (PD) assumptions held. The headline finding is that Near-prime, not Subprime, carries the largest share of the illustrative loss proxy (47% of it on 36% of exposure), while 30+ days-past-due exposure rose from 1.7% to 11.8% over the year. Python generates and analyzes the data, SQL reproduces the key queries, a Power BI project (PBIP, DAX) presents the results, and GitHub Actions runs the pytest suite.
+A monthly risk review of a synthetic consumer-loan portfolio (1,600 loans, 2025) that answers three questions: how much exposure is delinquent, where the expected loss sits, and whether the default-probability (PD) assumptions held. The headline finding is that Near-prime carries about as much of the illustrative loss proxy as Subprime (45% vs 36% of it in this portfolio, on 36% vs 13% of exposure), while 30+ days-past-due exposure rose from 1.8% to 12.6% over the year. Once behind on payments, Prime loans catch up about twice as often as Subprime loans. Python generates and analyzes the data, SQL reproduces the key queries, a Power BI project (PBIP, DAX) presents the results, and GitHub Actions runs the pytest suite.
 
-**In plain words:** a bank lends money to 1,600 people. Each month some of them pay late. This project tracks how much money is paid late, which customer groups the bank should worry about most, and whether the bank's own risk estimates were right. The surprise: the middle-risk group, not the riskiest one, accounts for the largest part of the expected loss, because it is much bigger.
+**In plain words:** a bank lends money to 1,600 people. Each month some of them pay late. This project tracks how much money is paid late, which customer groups the bank should worry about most, and whether the bank's own risk estimates were right. The surprise: the middle-risk group accounts for about as much of the expected loss as the riskiest one, because it is much bigger. And customers in the safest group who fall behind are about twice as likely to catch up as those in the riskiest group.
 
 > **All borrower data and outcomes are synthetic.** This is a portfolio case study, not a production underwriting model, a validated default-rate estimate or an IFRS 9 expected-credit-loss calculation.
 
@@ -22,26 +22,32 @@ Amounts are in synthetic SEK.
 
 | Metric | December 2025 | January 2025 |
 |---|---:|---:|
-| Portfolio exposure (EAD proxy) | 153.29 million | 201.36 million |
-| 30+ DPD, exposure-weighted | 11.76% | 1.71% |
-| 90+ DPD, exposure-weighted | 5.34% | 0.00% |
-| Illustrative loss proxy | 6.72 million | – |
+| Portfolio exposure (EAD proxy) | 153.35 million | 201.36 million |
+| 30+ DPD, exposure-weighted | 12.62% | 1.80% |
+| 90+ DPD, exposure-weighted | 5.90% | 0.00% |
+| Illustrative loss proxy | 7.01 million | – |
 
-- **Delinquency rose every month until November and dipped slightly in December** (11.81% to 11.76%). 90+ keeps building because defaulted loans stay in the book.
-- **Near-prime carries the largest share of the loss proxy.** It holds 36% of exposure but 47% of the loss proxy and 53% of 90+ exposure. Subprime has the highest rates (32.02% at 30+ DPD) but only 13% of exposure, and 34% of the loss proxy.
-- **54% of the loss proxy comes from loans already in default**; the remaining 46% is the expected loss on performing loans.
-- **Early delinquency is still recoverable.** In a typical month, 19% of 30–59 DPD accounts cure and 26% roll to 60–89. From 60–89 DPD, 31% roll into default within one month.
-- **The PD back-test does not show a significant miscalibration.** Observed 12-month default rates versus assumed PD: Prime 2.24% vs 1.84%, Near-prime 6.88% vs 5.74%, Subprime 11.06% vs 14.67%. With 217–802 loans per segment, every assumed PD lies inside the 95% confidence interval of the observed rate.
+- **Delinquency rose every month** (30+ DPD from 1.80% in January to 12.62% in December). 90+ keeps building because defaulted loans stay in the book.
+- **Near-prime carries about as much of the loss proxy as Subprime.** It holds 36% of exposure, 45% of the loss proxy and 48% of 90+ exposure. Subprime has the highest rates (29.68% at 30+ DPD) but only 13% of exposure, and 36% of the loss proxy. Together they carry 82% of the loss proxy on 49% of exposure. That Near-prime is *ahead* is luck of this draw, which has an unusually small Subprime segment: in 200 portfolios simulated with the same assumptions, the two segments carry a median 40% each and Near-prime is ahead in half of them ([seed sensitivity](docs/VALIDATION.md#seed-sensitivity)).
+- **56% of the loss proxy comes from loans already in default**; the remaining 44% is the expected loss on performing loans.
+- **Prime loans recover from early delinquency about twice as often.** From 30–59 DPD, Prime cures 32% (26–38) of the time in a month, Near-prime 17% (13–22) and Subprime 14% (9–20); the segments differ clearly (χ²(4) = 27.0, p < 0.001). Across the portfolio, 22% of 30–59 DPD accounts cure and 25% roll to 60–89 in a month, and 32% of 60–89 DPD accounts roll into default.
+- **From 60–89 DPD the segments also differ, but the evidence is thin** (χ²(4) = 10.1, p = 0.039; still below 0.05 after Holm adjustment for the two tests). Prime rolls into default 25% (16–36) of the time, Subprime 36% (27–47). With 65–117 month pairs per segment, the test has 65% power to detect the difference built into the simulation, so a new year of data would miss it about one time in three.
+- **The PD back-test does not show a significant miscalibration.** Observed 12-month default rates versus assumed PD: Prime 1.99% vs 1.84%, Near-prime 6.88% vs 5.74%, Subprime 13.36% vs 14.67%. With 217–802 loans per segment, every assumed PD lies inside the 95% confidence interval of the observed rate.
 
 ![Share of exposure and share of the loss proxy per risk segment](assets/loss_vs_exposure_by_segment.png)
 
 *How to read it: each pair of bars is one customer group. The light bar is its share of the money lent, the dark bar its share of the expected loss. Where the dark bar is longer, the group causes more loss than its size suggests.*
 
+![Monthly cure and roll rates per risk segment with 95% intervals](assets/roll_rates_by_segment.png)
+
+*How to read it: each dot is the share of late accounts in a group that caught up (top) or fell one step further behind (bottom) by the next month. The line is the 95% interval and the hollow diamond the probability the simulation was set to. Where the lines overlap a lot, the data cannot tell the groups apart.*
+
 ## Recommendation
 
-1. **Plan collections capacity around Near-prime, not only Subprime.** Near-prime holds most of the delinquent and defaulted exposure, even though its rates are lower.
-2. **Intervene before 60 DPD.** At 30–59 DPD, about one in five accounts still cures each month; at 60–89 DPD, about a third default the following month.
-3. **Keep the current PD assumptions, but keep testing them.** Prime and Near-prime defaulted more than assumed and Subprime less, but one 12-month window cannot separate this from sampling noise. Repeat the back-test on new windows and vintages before recalibrating.
+1. **Plan collections capacity around Near-prime, not only Subprime.** Near-prime holds the most delinquent exposure (44% of 30+ exposure vs 31% for Subprime), even though its rates are lower, because it is almost three times as large. This holds in 90% of the simulated portfolios.
+2. **Intervene before 60 DPD, first in Near-prime and Subprime.** At 30–59 DPD, about a third of Prime accounts cure each month, but only 14–17% of Near-prime and Subprime accounts; at 60–89 DPD, about a third of accounts default the following month.
+3. **Do not set segment-specific roll assumptions at 60–89 DPD from one year of data.** The difference is there, but the intervals are wide; pool more months before using segment rates in a loss forecast.
+4. **Keep the current PD assumptions, but keep testing them.** Prime and Near-prime defaulted more than assumed and Subprime less, but one 12-month window cannot separate this from sampling noise. Repeat the back-test on new windows and vintages before recalibrating.
 
 These recommendations follow from the synthetic data and illustrate the analysis workflow; they are not evidence about real lenders.
 
@@ -49,8 +55,8 @@ These recommendations follow from the synthetic data and illustrate the analysis
 
 Some results follow directly from the simulation design and should not be read as discoveries:
 
-- **Set by design:** segment PD levels (Subprime riskiest), a gradual monthly increase in delinquency onset, and the same roll and cure probabilities in every segment.
-- **Found by the analysis:** where exposure and the loss proxy concentrate given the portfolio mix, how much of the loss proxy is already defaulted, and whether realized defaults are consistent with the assumed PDs.
+- **Set by design:** segment PD levels (Subprime riskiest), a gradual monthly increase in delinquency onset, and roll and cure probabilities per segment: Prime cures most and rolls least, Subprime the opposite ([decision D10](docs/decisions.md#d10--segment-specific-roll-and-cure-probabilities)). That the segments differ in cure and roll rates is therefore built in, not a discovery.
+- **Found by the analysis:** where exposure and the loss proxy concentrate given the portfolio mix, how much of the loss proxy is already defaulted, whether realized defaults are consistent with the assumed PDs, and how much of the built-in cure and roll differences one year of data can detect.
 
 ## Dashboards
 
@@ -80,6 +86,7 @@ Simulation rules (`src/pipeline.py`, seed `990903`):
 
 - Every loan is current at the start of the window. DPD can rise by at most one 30-day bucket per month.
 - 90+ DPD is treated as default and is absorbing: a defaulted loan stays at 90+.
+- Roll and cure probabilities depend on the segment. Per month, Prime / Near-prime / Subprime: cure from 30–89 DPD 28% / 19% / 12%, roll 30–59 → 60–89 18% / 25% / 33%, roll 60–89 → 90+ 22% / 30% / 40%. Delinquency onset is scaled per segment (×2.14 / ×1 / ×0.57) so that each segment's simulated 12-month default rate stays where it was before, and the assumed PDs remain the right benchmark for the back-test.
 - Current loans amortize 2.2% of the opening balance per paid installment. Missed installments are not amortized, a cured loan has paid its arrears, and defaulted balances are frozen.
 
 ## KPI definitions
@@ -91,6 +98,7 @@ Simulation rules (`src/pipeline.py`, seed `990903`):
 | 30+ month-on-month change | Latest selected month's 30+ rate minus the previous calendar month's rate, in percentage points. Blank when the previous month has no exposure. |
 | Illustrative loss proxy | Sum of balance × PD × assumed LGD, where PD = 1 for defaulted exposures (90+ DPD) and the assumed 12-month PD otherwise. It excludes IFRS 9 staging, forward-looking scenarios and discounting. |
 | Roll rate | Share of accounts moving between delinquency buckets from one month to the next; account-weighted, not exposure-weighted. |
+| Segment cure / roll rate | For loan-months at 30–59 or 60–89 DPD in a segment: share that is current (cure) or one bucket worse (roll) at the next month-end, pooled over January–December 2025, with a 95% Wilson interval. |
 | Observed 12-month default rate | Share of loans in a segment that reach 90+ DPD at any point in the 12-month window, with a 95% Wilson confidence interval. |
 
 ## Project structure
@@ -98,9 +106,11 @@ Simulation rules (`src/pipeline.py`, seed `990903`):
 | Path | Content |
 |---|---|
 | `src/pipeline.py` | Data generation, validation, KPIs, roll rates, PD back-test and HTML dashboard (template in `src/templates/`) |
-| `src/readme_figures.py` | The README figure (share of exposure vs share of loss proxy) |
+| `src/segment_rolls.py` | Cure and roll rates per segment, chi-square test across segments and its power |
+| `src/seed_sensitivity.py` | Re-runs the simulation with 200 other seeds to show which headline results depend on the draw |
+| `src/readme_figures.py` | The README figures (share of exposure vs share of loss proxy; cure and roll rates per segment) |
 | `docs/decisions.md` | Every simulation and method choice, with the reason |
-| `sql/portfolio_analysis.sql` | SQLite queries: monthly delinquency, roll rates, segment loss proxy, PD back-test |
+| `sql/portfolio_analysis.sql` | SQLite queries: monthly delinquency, roll rates, segment loss proxy, PD back-test, segment cure and roll rates |
 | `powerbi/` | Power BI project (PBIP with PBIR report and TMDL semantic model), DAX measures and theme |
 | `tests/` | pytest suite |
 | `data/`, `reports/`, `reference/` | Generated synthetic data, KPI outputs and reference values used by the tests |
@@ -128,21 +138,22 @@ python -m pytest -q -p no:cacheprovider
 python -m src.pipeline
 ```
 
-`src.pipeline` regenerates the data, the SQLite database, the KPI reports and the HTML dashboard (it overwrites the files in `data/` and `reports/`). To redraw the README figure, install matplotlib and run `python -m src.readme_figures`.
+`src.pipeline` regenerates the data, the SQLite database, the KPI reports and the HTML dashboard (it overwrites the files in `data/` and `reports/`). To redraw the README figures, install matplotlib and run `python -m src.readme_figures`. `python -m src.seed_sensitivity` repeats the headline results for 200 other seeds (about 15 seconds).
 
 To open the Power BI report, open `powerbi/CreditRisk.pbip` in Power BI Desktop, set the `DataFolderPath` parameter to the absolute path of the `data` folder and refresh. See [Power BI setup](powerbi/BUILD_GUIDE.md).
 
 ## Quality assurance
 
-- **52 Python tests pass** (2026-11-25), covering delinquency transition rules, balance rules, the loss proxy and the PD back-test in both Python and SQL, data contracts, reference KPI values and report structure. GitHub Actions runs the suite on every pull request and push to `main`.
-- **Power BI Desktop check** (2026-11-10): after refresh on the current data, December exposure, 30+ and 90+ rates, month-on-month change, segment rates, delinquent-bucket amounts and the loss proxy matched the Python results.
+- **66 Python tests pass** (2026-12-14; GitHub Actions runs 65, because the chi-square cross-check against SciPy is skipped when SciPy is not installed), covering delinquency transition rules, balance rules, the loss proxy, the PD back-test and the segment cure and roll rates in both Python and SQL, data contracts, reference KPI values and report structure. GitHub Actions runs the suite on every pull request and push to `main`.
+- **Power BI Desktop check** (2026-11-10): December exposure, rates, delinquent-bucket amounts and the loss proxy matched the Python results on the previous version of the data, before roll and cure rates became segment-specific. It has not been repeated on the current data, and the dashboard screenshots above show the previous data.
 - The full measure-by-measure reconciliation against exported DAX results is described in [Validation](docs/VALIDATION.md); it has not been repeated on the current data.
 
 ## Limitations
 
 - All data is synthetic, and segment risk levels are set by assumption.
 - The observation window is 12 months for loans originated within six months of each other, so vintage analysis is not meaningful on this data.
-- Roll and cure probabilities are the same in every segment, so segment differences in roll rates cannot be analyzed.
+- Roll and cure probabilities differ by segment by assumption and are constant over time and across loans within a segment. Real roll rates also move with the economy and the borrower. The intervals assume that next month's bucket depends only on this month's bucket (a Markov chain); real data would need intervals clustered by loan.
+- All results come from one simulated portfolio. Results that depend on the draw are marked; see the [seed sensitivity](docs/VALIDATION.md#seed-sensitivity).
 - The loss proxy is not IFRS 9 ECL and 90+ DPD is a simulation default, not a validated regulatory definition.
 
 ## Technology
